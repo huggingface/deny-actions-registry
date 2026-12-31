@@ -42,8 +42,9 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6.0.2
         with:
           path: caller
-          # ref: empty on push events → default branch; on PRs → head branch
-          ref: ${{ github.event.pull_request.head.ref || github.ref }}
+          # Checkout the exact PR head from its own repository, including forks.
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
       - name: Checkout deny-actions-registry
@@ -75,7 +76,7 @@ jobs:
           echo "exitcode=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
 
       - name: Report violations (summary + PR review suggestions)
-        if: always()
+        if: always() && steps.pinact.outputs.exitcode != ''
         env:
           PINACT_EXITCODE: ${{ steps.pinact.outputs.exitcode }}
           PINACT_OUTPUT: /tmp/pinact.out
@@ -88,7 +89,7 @@ jobs:
         run: python3 registry/scripts/report-pinact.py
 
       - name: Fail if pinact found violations
-        if: always()
+        if: always() && steps.pinact.outputs.exitcode != ''
         run: exit "${{ steps.pinact.outputs.exitcode }}"
 
   denylist-check:
